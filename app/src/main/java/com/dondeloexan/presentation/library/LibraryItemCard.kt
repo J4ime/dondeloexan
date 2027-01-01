@@ -261,22 +261,16 @@ fun LibraryItemCard(
                 PlatformBadgeRow(platforms = streamingPlatforms)
             } else if (!isSeries) {
                 val cinemaDate = spanishReleaseDate ?: releaseDate
-                if (!cinemaDate.isNullOrBlank()) {
-                    val cinemaLabel = try {
-                        "Estreno en cines: ${LocalDate.parse(cinemaDate).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}"
-                    } catch (e: Exception) {
-                        null
-                    }
-                    if (cinemaLabel != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            cinemaLabel,
-                            style = UbuntuTypography.labelSmall,
-                            color = EleganteRose,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                val cinemaLabel = cinemaReleaseLabel(cinemaDate)
+                if (cinemaLabel != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        cinemaLabel,
+                        style = UbuntuTypography.labelSmall,
+                        color = EleganteRose,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -463,6 +457,20 @@ private fun PlatformBadgeRow(platforms: List<StreamingAvailability>, maxVisible:
             )
         }
     }
+}
+
+internal fun cinemaReleaseLabel(
+    isoDate: String?,
+    today: LocalDate = LocalDate.now()
+): String? {
+    if (isoDate.isNullOrBlank()) return null
+    val date = try {
+        LocalDate.parse(isoDate)
+    } catch (_: java.time.format.DateTimeParseException) {
+        return null
+    }
+    if (date.isBefore(today.minusDays(90))) return null
+    return "Estreno en cines: ${date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}"
 }
 
 /**

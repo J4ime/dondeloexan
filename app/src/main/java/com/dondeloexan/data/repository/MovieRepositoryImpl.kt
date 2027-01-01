@@ -61,10 +61,12 @@ class MovieRepositoryImpl(
     override suspend fun refreshPlatforms() {
         withContext(Dispatchers.IO) {
             refreshCoordinator.resetBatch()
-            val liked = movieDao.getAll().filter { it.liked }
             val now = System.currentTimeMillis()
             val cutoff = now - 86_400_000L
-            val stale = liked.filter { it.lastRefreshedAt == null || it.lastRefreshedAt < cutoff }
+            val stale = movieDao.getAll().filter { movie ->
+                val isStale = movie.lastRefreshedAt == null || movie.lastRefreshedAt < cutoff
+                isStale && (movie.liked || movie.streamingPlatforms.toStreamingPlatforms().isEmpty())
+            }
 
             coroutineScope {
                 stale.map { movie ->
