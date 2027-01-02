@@ -228,6 +228,8 @@ fun CatalogListRow.toContentPreview(): ContentPreview =
     relatedData?.toContentPreview() ?: ContentPreview(
         id = relatedContentId,
         source = relatedContentId.sourceFor(),
+        tmdbId = relatedContentId.removePrefix("tmdb-").toIntOrNull(),
+        imdbId = relatedContentId.takeIf { it.startsWith("imdb-") }?.removePrefix("imdb-"),
         title = "",
         type = if (relatedContentId.startsWith("tmdb-") || relatedContentId.startsWith("imdb-")) {
             ContentType.MOVIE

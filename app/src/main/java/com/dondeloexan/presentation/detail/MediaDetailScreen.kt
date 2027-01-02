@@ -115,6 +115,7 @@ import com.dondeloexan.domain.model.Sentiment
 import com.dondeloexan.domain.model.StreamingAvailability
 import com.dondeloexan.domain.model.AvailabilityType
 import com.dondeloexan.domain.model.PlatformReleaseDate
+import com.dondeloexan.presentation.components.PlatformLogoRow
 import com.dondeloexan.presentation.theme.DarkBackground
 import com.dondeloexan.presentation.theme.DarkSurface
 import com.dondeloexan.presentation.theme.DarkSurfaceVariant
@@ -430,6 +431,10 @@ private fun RelationshipItemCard(item: ContentPreview, onNavigateToDetail: (cont
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (item.streamingPlatforms.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    PlatformLogoRow(item.streamingPlatforms, maxVisible = 3)
+                }
             }
         }
     }
@@ -523,6 +528,10 @@ private fun CollectionItemCard(movie: ContentPreview, onNavigateToDetail: (conte
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (movie.streamingPlatforms.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    PlatformLogoRow(movie.streamingPlatforms, maxVisible = 3)
+                }
                 if (movie.year != null) {
                     Text(
                         movie.year.toString(),
@@ -685,6 +694,9 @@ private fun SimilarItemCard(item: ContentPreview, onNavigateToDetail: (contentId
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (item.streamingPlatforms.isNotEmpty()) {
+                PlatformLogoRow(item.streamingPlatforms, maxVisible = 2)
+            }
             if (item.year != null) {
                 Text(
                     item.year.toString(),

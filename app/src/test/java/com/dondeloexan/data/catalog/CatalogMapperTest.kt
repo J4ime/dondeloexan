@@ -134,7 +134,21 @@ class CatalogMapperTest {
 
         assertEquals("tmdb-278", preview.id)
         assertEquals(ContentSource.TMDB, preview.source)
+        assertEquals(278, preview.tmdbId)
         assertEquals(ContentType.MOVIE, preview.type)
         assertEquals("", preview.title)
+    }
+
+    @Test
+    fun `list row de IMDb sin related_data conserva imdb id`() {
+        val row = CatalogListRow(
+            contentId = "collection-5",
+            listType = "collection",
+            pos = 0,
+            relatedContentId = "imdb-tt1234567",
+            relatedData = null
+        )
+
+        assertEquals("tt1234567", row.toContentPreview().imdbId)
     }
 }

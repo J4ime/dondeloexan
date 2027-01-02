@@ -45,7 +45,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.dondeloexan.domain.model.ContentPreview
 import com.dondeloexan.domain.model.ContentType
-import com.dondeloexan.domain.model.StreamingAvailability
+import com.dondeloexan.presentation.components.PlatformLogoRow
 import com.dondeloexan.presentation.theme.DarkSurfaceVariant
 import com.dondeloexan.presentation.theme.EleganteRose
 import com.dondeloexan.presentation.theme.EleganteRoseLight
@@ -456,60 +456,6 @@ private fun RatingBadgeLarge(rating: Float, modifier: Modifier = Modifier, isImd
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-fun PlatformLogoRow(
-    platforms: List<StreamingAvailability>,
-    maxVisible: Int = 4
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        platforms.take(maxVisible).forEach { platform ->
-            if (platform.logoUrl != null) {
-                val context = LocalContext.current
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(platform.logoUrl)
-                        .crossfade(200)
-                        .memoryCachePolicy(CachePolicy.ENABLED)
-                        .build(),
-                    contentDescription = platform.platformName,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape),
-                    contentScale = ContentScale.Fit
-                )
-            } else if (platform.platformName == "Cine") {
-                Text("🎬", fontSize = 16.sp)
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = Color.White.copy(alpha = 0.15f)
-                ) {
-                    Text(
-                        text = platform.platformName.take(2),
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        style = UbuntuTypography.labelSmall,
-                        color = TextSecondary,
-                        fontSize = 9.sp
-                    )
-                }
-            }
-        }
-
-        val remaining = platforms.size - maxVisible
-        if (remaining > 0) {
-            Text(
-                text = "+$remaining",
-                style = UbuntuTypography.labelSmall,
-                color = TextSecondary,
-                fontSize = 11.sp
             )
         }
     }

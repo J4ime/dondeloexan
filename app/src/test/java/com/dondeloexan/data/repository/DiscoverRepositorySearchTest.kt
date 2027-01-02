@@ -11,10 +11,13 @@ import com.dondeloexan.data.local.entity.FaMovieDataEntity
 import com.dondeloexan.data.remote.api.OmdbApi
 import com.dondeloexan.data.remote.api.TmdbApi
 import com.dondeloexan.data.remote.api.WikidataApi
+import com.dondeloexan.data.remote.dto.TmdbCollectionDto
+import com.dondeloexan.data.remote.dto.TmdbCollectionPartDto
 import com.dondeloexan.data.remote.dto.TmdbCountryProviders
 import com.dondeloexan.data.remote.dto.TmdbMultiSearchResponse
 import com.dondeloexan.data.remote.dto.TmdbMultiSearchResult
 import com.dondeloexan.data.remote.dto.TmdbProvider
+import com.dondeloexan.data.remote.dto.TmdbTrendingResponse
 import com.dondeloexan.data.remote.dto.TmdbWatchProvidersResponse
 import com.dondeloexan.data.remote.filmaffinity.FilmaffinityScraper
 import com.dondeloexan.domain.model.Content
@@ -113,6 +116,46 @@ class DiscoverRepositorySearchTest {
         assert(firstResult.single().streamingPlatforms.isEmpty())
         assert(secondResult.single().streamingPlatforms.single().platformName == "Filmin")
         coVerify(exactly = 2) { tmdbApi.getMovieWatchProviders(603) }
+    }
+
+    @Test
+    fun `recomendaciones y peliculas de coleccion se enriquecen con plataformas`() = runTest {
+        coEvery { tmdbApi.getMovieRecommendations(42) } returns TmdbTrendingResponse(
+            page = 1,
+            totalResults = 1,
+            results = listOf(
+                TmdbMultiSearchResult(
+                    id = 999075,
+                    mediaType = "movie",
+                    title = "La chica zurda",
+                    posterPath = "/poster.jpg"
+                )
+            )
+        )
+        coEvery { tmdbApi.getCollection(8) } returns TmdbCollectionDto(
+            id = 8,
+            parts = listOf(
+                TmdbCollectionPartDto(
+                    id = 999075,
+                    title = "La chica zurda",
+                    posterPath = "/poster.jpg"
+                )
+            )
+        )
+        coEvery { tmdbApi.getMovieWatchProviders(999075) } returns TmdbWatchProvidersResponse(
+            results = mapOf(
+                "ES" to TmdbCountryProviders(
+                    flatrate = listOf(TmdbProvider(providerId = 35, providerName = "Filmin"))
+                )
+            )
+        )
+
+        val recommended = repo.getRecommendations("tmdb-42", ContentType.MOVIE)
+        val collection = repo.getCollectionMovies(8)
+
+        assert(recommended.single().streamingPlatforms.single().platformName == "Filmin")
+        assert(collection.single().streamingPlatforms.single().platformName == "Filmin")
+        coVerify(exactly = 1) { tmdbApi.getMovieWatchProviders(999075) }
     }
 
     @Test

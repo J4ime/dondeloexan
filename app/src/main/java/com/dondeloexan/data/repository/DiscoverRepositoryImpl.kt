@@ -892,17 +892,19 @@ class DiscoverRepositoryImpl(
     }
 
     override suspend fun getDirectorTopMovies(directorId: Int, excludeTmdbId: Int?): List<ContentPreview> =
-    cloudFirstList("director-$directorId", "director_movies") {
-        tmdbApi.getPersonMovieCredits(directorId)
-            .crew.orEmpty()
-            .filter { it.job.equals("Director", ignoreCase = true) }
-            .filter { it.releaseDate != null && (it.voteAverage ?: 0f) > 0f }
-            .distinctBy { it.id }
-            .sortedWith(compareByDescending<TmdbPersonCredit> { it.voteAverage ?: 0f }
-                .thenByDescending { it.voteCount ?: 0 })
-            .take(5)
-            .map { it.toContentPreview(forceType = ContentType.MOVIE) }
-    }.filter { excludeTmdbId == null || it.tmdbId != excludeTmdbId }
+        fetchPlatforms(
+            cloudFirstList("director-$directorId", "director_movies") {
+                tmdbApi.getPersonMovieCredits(directorId)
+                    .crew.orEmpty()
+                    .filter { it.job.equals("Director", ignoreCase = true) }
+                    .filter { it.releaseDate != null && (it.voteAverage ?: 0f) > 0f }
+                    .distinctBy { it.id }
+                    .sortedWith(compareByDescending<TmdbPersonCredit> { it.voteAverage ?: 0f }
+                        .thenByDescending { it.voteCount ?: 0 })
+                    .take(5)
+                    .map { it.toContentPreview(forceType = ContentType.MOVIE) }
+            }.filter { excludeTmdbId == null || it.tmdbId != excludeTmdbId }
+        )
 
     override suspend fun getCompanyMovies(companyId: Int): List<ContentPreview> {
         return try {
@@ -1215,31 +1217,35 @@ class DiscoverRepositoryImpl(
     }
 
     override suspend fun getCollectionMovies(collectionId: Int): List<ContentPreview> =
-    cloudFirstList("collection-$collectionId", "collection") {
-        val collection = tmdbApi.getCollection(collectionId)
-        collection.parts
-            .filter { it.posterPath != null }
-            .map { it.toContentPreview() }
-    }
+        fetchPlatforms(
+            cloudFirstList("collection-$collectionId", "collection") {
+                val collection = tmdbApi.getCollection(collectionId)
+                collection.parts
+                    .filter { it.posterPath != null }
+                    .map { it.toContentPreview() }
+            }
+        )
 
     override suspend fun getRecommendations(contentId: String, contentType: ContentType): List<ContentPreview> =
-        cloudFirstList(contentId, "similar") {
-            val prefix = contentId.substringBefore("-")
-            val rawId = contentId.removePrefix("$prefix-")
-            val tmdbId = when (prefix) {
-                "tmdb" -> rawId.toIntOrNull()
-                "imdb" -> resolveTmdbId(rawId, contentType)
-                else -> null
-            } ?: return@cloudFirstList emptyList()
-            val response = when (contentType) {
-                ContentType.MOVIE -> tmdbApi.getMovieRecommendations(tmdbId)
-                ContentType.SERIES -> tmdbApi.getTvRecommendations(tmdbId)
+        fetchPlatforms(
+            cloudFirstList(contentId, "similar") {
+                val prefix = contentId.substringBefore("-")
+                val rawId = contentId.removePrefix("$prefix-")
+                val tmdbId = when (prefix) {
+                    "tmdb" -> rawId.toIntOrNull()
+                    "imdb" -> resolveTmdbId(rawId, contentType)
+                    else -> null
+                } ?: return@cloudFirstList emptyList()
+                val response = when (contentType) {
+                    ContentType.MOVIE -> tmdbApi.getMovieRecommendations(tmdbId)
+                    ContentType.SERIES -> tmdbApi.getTvRecommendations(tmdbId)
+                }
+                response.results
+                    .filter { it.posterPath != null }
+                    .take(5)
+                    .map { it.toContentPreview(forceType = contentType) }
             }
-            response.results
-                .filter { it.posterPath != null }
-                .take(5)
-                .map { it.toContentPreview(forceType = contentType) }
-        }
+        )
 
     override suspend fun getSeriesRelationships(wikidataId: String?, imdbId: String?): Pair<List<ContentPreview>, Set<String>> {
         AppLogger.d("DiscoverRepo", "getSeriesRelationships called — wikidataId=$wikidataId, imdbId=$imdbId")
@@ -1248,7 +1254,7 @@ class DiscoverRepositoryImpl(
         val cached = relationshipsCache[cacheKey]
         if (cached != null && (System.currentTimeMillis() - cached.timestamp) < RELATIONSHIPS_CACHE_TTL_MS) {
             AppLogger.d("DiscoverRepo", "getSeriesRelationships cache hit for $cacheKey, returning ${cached.previews.size} previews")
-            return cached.previews to cached.excludeIds
+            return fetchPlatforms(cached.previews) to cached.excludeIds
         }
 
         val session = cloudRead("currentSession") { cloudCatalog?.currentSession() }
@@ -1258,7 +1264,7 @@ class DiscoverRepositoryImpl(
             }
             if (!rows.isNullOrEmpty()) {
                 AppLogger.d("DiscoverRepo", "getSeriesRelationships nube hit para $cacheKey, ${rows.size} previews")
-                val previews = rows.map { it.toContentPreview() }
+                val previews = fetchPlatforms(rows.map { it.toContentPreview() })
                 val excludeIds = rows.map { it.relatedContentId }.toSet()
                 relationshipsCache[cacheKey] = CachedRelationships(previews, excludeIds, System.currentTimeMillis())
                 return previews to excludeIds
@@ -1303,12 +1309,13 @@ class DiscoverRepositoryImpl(
                 }
             }
             AppLogger.d("DiscoverRepo", "getSeriesRelationships returning ${results.size} previews, ${excludeIds.size} excludeIds")
-            val pair = results to excludeIds
-            relationshipsCache[cacheKey] = CachedRelationships(results, excludeIds, System.currentTimeMillis())
-            if (results.isNotEmpty() && session != null) {
+            val previews = fetchPlatforms(results)
+            val pair = previews to excludeIds
+            relationshipsCache[cacheKey] = CachedRelationships(previews, excludeIds, System.currentTimeMillis())
+            if (previews.isNotEmpty() && session != null) {
                 runCatching {
                     cloudCatalog?.saveLists(
-                        results.mapIndexed { index, p -> p.toCatalogListRow(listKey, "relationships", index) },
+                        previews.mapIndexed { index, p -> p.toCatalogListRow(listKey, "relationships", index) },
                         session
                     )
                 }.onFailure {
