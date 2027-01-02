@@ -87,6 +87,24 @@ class MediaDetailViewModelTest {
     }
 
     @Test
+    fun `loadContent exposes FilmAffinity link without critic reviews`() = runTest {
+        val content = movieContent()
+        stubMovieContentFlow(content)
+        coEvery { useCases.getFaMovieData(content) } returns (8.1f to emptyList())
+        coEvery { useCases.getFaId(content) } returns 12345
+
+        viewModel.loadContent(content.id)
+
+        advanceUntilIdle()
+
+        assert(viewModel.uiState.value.criticReviews?.isEmpty() == true)
+        assert(
+            viewModel.uiState.value.content?.externalLinks?.filmaffinityUrl ==
+                "https://www.filmaffinity.com/es/film12345.html"
+        )
+    }
+
+    @Test
     fun `loadCollection exposes filtered collection movies`() = runTest {
         val content = movieContent(id = "tmdb-5", tmdbId = 5, collectionId = 10)
         val collectionMovies = listOf(

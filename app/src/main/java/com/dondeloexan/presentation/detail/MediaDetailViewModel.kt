@@ -118,18 +118,6 @@ class MediaDetailViewModel(
             try {
                 val reviews = useCases.getCriticReviews(content)
                 AppLogger.i("DetailVM", "loadCriticReviews: got ${reviews.size} reviews")
-                if (reviews.isNotEmpty()) {
-                    val faId = useCases.getFaId(content)
-                    if (faId != null) {
-                        val faUrl = "https://www.filmaffinity.com/es/film$faId.html"
-                        val currentLinks = _uiState.value.content?.externalLinks
-                        val updatedLinks = currentLinks?.copy(filmaffinityUrl = faUrl)
-                            ?: ExternalLinks(filmaffinityUrl = faUrl)
-                        _uiState.value = _uiState.value.copy(
-                            content = _uiState.value.content?.copy(externalLinks = updatedLinks)
-                        )
-                    }
-                }
                 _uiState.value = _uiState.value.copy(
                     criticReviews = reviews,
                     isCriticReviewsLoading = false
@@ -150,11 +138,25 @@ class MediaDetailViewModel(
         viewModelScope.launch {
             try {
                 val (rating, releases) = useCases.getFaMovieData(content)
-                if (rating != null || releases.isNotEmpty()) {
+                val faId = try {
+                    useCases.getFaId(content)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.e("DetailVM", "Error loading FilmAffinity ID", e)
+                    null
+                }
+                val currentContent = _uiState.value.content
+                if (currentContent != null && (rating != null || releases.isNotEmpty() || faId != null)) {
+                    val externalLinks = faId?.let { id ->
+                        val faUrl = "https://www.filmaffinity.com/es/film$id.html"
+                        (currentContent.externalLinks ?: ExternalLinks()).copy(filmaffinityUrl = faUrl)
+                    } ?: currentContent.externalLinks
                     _uiState.value = _uiState.value.copy(
-                        content = _uiState.value.content?.copy(
+                        content = currentContent.copy(
                             ratingFilmaffinity = rating,
-                            platformReleaseDates = releases
+                            platformReleaseDates = releases,
+                            externalLinks = externalLinks
                         )
                     )
                 }

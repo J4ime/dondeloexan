@@ -7,13 +7,20 @@ import com.dondeloexan.data.local.dao.TvShowDao
 import com.dondeloexan.data.local.dao.TvShowProgressDao
 import com.dondeloexan.data.local.dao.UserPlatformDao
 import com.dondeloexan.data.local.datastore.UserPreferencesDataStore
+import com.dondeloexan.data.local.entity.FaMovieDataEntity
 import com.dondeloexan.data.remote.api.OmdbApi
 import com.dondeloexan.data.remote.api.TmdbApi
 import com.dondeloexan.data.remote.api.WikidataApi
+import com.dondeloexan.data.remote.dto.TmdbCountryProviders
 import com.dondeloexan.data.remote.dto.TmdbMultiSearchResponse
 import com.dondeloexan.data.remote.dto.TmdbMultiSearchResult
+import com.dondeloexan.data.remote.dto.TmdbProvider
 import com.dondeloexan.data.remote.dto.TmdbWatchProvidersResponse
 import com.dondeloexan.data.remote.filmaffinity.FilmaffinityScraper
+import com.dondeloexan.domain.model.Content
+import com.dondeloexan.domain.model.ContentPreview
+import com.dondeloexan.domain.model.ContentSource
+import com.dondeloexan.domain.model.ContentType
 import com.dondeloexan.domain.repository.TrackingRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -82,5 +89,49 @@ class DiscoverRepositorySearchTest {
 
         assert(result.any { it.id == "tmdb-5" })
         coVerify(exactly = 1) { tmdbApi.searchMulti("zzz", null, 1) }
+    }
+
+    @Test
+    fun `busqueda vuelve a consultar plataformas cuando una respuesta anterior llego vacia`() = runTest {
+        coEvery { tmdbApi.searchMulti("Test Movie", "es-ES", 1) } returns response(
+            TmdbMultiSearchResult(id = 603, mediaType = "movie", title = "Test Movie")
+        )
+        coEvery { tmdbApi.getMovieWatchProviders(603) } returnsMany listOf(
+            TmdbWatchProvidersResponse(results = mapOf("ES" to TmdbCountryProviders())),
+            TmdbWatchProvidersResponse(
+                results = mapOf(
+                    "ES" to TmdbCountryProviders(
+                        flatrate = listOf(TmdbProvider(providerId = 63, providerName = "Filmin"))
+                    )
+                )
+            )
+        )
+
+        val firstResult = repo.fetchSearchPage("Test Movie", 1)
+        val secondResult = repo.fetchSearchPage("Test Movie", 1)
+
+        assert(firstResult.single().streamingPlatforms.isEmpty())
+        assert(secondResult.single().streamingPlatforms.single().platformName == "Filmin")
+        coVerify(exactly = 2) { tmdbApi.getMovieWatchProviders(603) }
+    }
+
+    @Test
+    fun `getFaId reads the locally cached FilmAffinity id`() = runTest {
+        val content = Content(
+            id = "tmdb-603",
+            source = ContentSource.TMDB,
+            title = "Test Movie",
+            type = ContentType.MOVIE
+        )
+        coEvery { movieDao.getByContentId(content.id) } returns null
+        coEvery { tvShowDao.getByContentId(content.id) } returns null
+        coEvery { faMovieDataDao.getByContentId(content.id) } returns FaMovieDataEntity(
+            contentId = content.id,
+            faId = 12345,
+            faRating = 8.1f,
+            platformReleasesJson = null
+        )
+
+        assert(repo.getFaId(content) == 12345)
     }
 }

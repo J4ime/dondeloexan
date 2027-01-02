@@ -1287,6 +1287,9 @@ private fun RatingRow(content: Content) {
     }
 }
 
+internal fun technicalCastText(cast: List<PersonInfo>): String? =
+    cast.take(10).takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
+
 @Composable
 private fun TechnicalInfoSection(content: Content, viewModel: MediaDetailViewModel) {
     Column(
@@ -1310,7 +1313,7 @@ private fun TechnicalInfoSection(content: Content, viewModel: MediaDetailViewMod
             "País" to content.countries.takeIf { it.isNotEmpty() }?.joinToString(", "),
             "Dirección" to content.directors.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
             "Guion" to content.writers.takeIf { it.isNotEmpty() }?.joinToString(", "),
-            "Reparto" to content.cast.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+            "Reparto" to technicalCastText(content.cast),
             "Música" to content.music.takeIf { it.isNotEmpty() }?.joinToString(", "),
             "Fotografía" to content.cinematography.takeIf { it.isNotEmpty() }?.joinToString(", "),
             "Compañías" to content.productionCompanies.takeIf { it.isNotEmpty() }?.joinToString(", "),

@@ -541,34 +541,8 @@ class DiscoverRepositoryImpl(
         return coroutineScope {
             previews.map { preview ->
                 async {
-                    val platforms = try {
-                        val tmdbId = preview.tmdbId ?: return@async preview
-                        val cacheKey = "tmdb-$tmdbId-${preview.type}"
-                        val cached = platformsCache[cacheKey]
-                        if (cached != null && (System.currentTimeMillis() - cached.timestamp) < CACHE_TTL_MS) {
-                            cached.platforms
-                        } else {
-                            val providerResponse = providerSemaphore.withPermit {
-                                if (preview.type == ContentType.SERIES) {
-                                    tmdbApi.getTvWatchProviders(tmdbId)
-                                } else {
-                                    tmdbApi.getMovieWatchProviders(tmdbId)
-                                }
-                            }
-                            val platforms = providerResponse.results?.get("ES")?.toStreamingAvailability().orEmpty()
-                            platformsCache[cacheKey] = CachedPlatforms(platforms, System.currentTimeMillis())
-                            platforms
-                        }
-                    } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                        AppLogger.w("DiscoverRepo", "TMDB platforms for ${preview.id} (timeout): ${e.message}")
-                        emptyList<StreamingAvailability>()
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        AppLogger.e("DiscoverRepo", "TMDB platforms for ${preview.id}", e)
-                        emptyList<StreamingAvailability>()
-                    }
-                    preview.copy(streamingPlatforms = platforms)
+                    if (preview.tmdbId == null) return@async preview
+                    preview.copy(streamingPlatforms = fetchPlatformsForPreview(preview))
                 }
             }.map { it.await() }
         }
@@ -578,36 +552,42 @@ class DiscoverRepositoryImpl(
         return coroutineScope {
             previews.map { preview ->
                 async {
-                    val platforms = try {
-                        val tmdbId = preview.tmdbId ?: return@async preview
-                        val cacheKey = "tmdb-$tmdbId-${preview.type}"
-                        val cached = platformsCache[cacheKey]
-                        if (cached != null && (System.currentTimeMillis() - cached.timestamp) < CACHE_TTL_MS) {
-                            cached.platforms
-                        } else {
-                            val providerResponse = providerSemaphore.withPermit {
-                                if (preview.type == ContentType.SERIES) {
-                                    tmdbApi.getTvWatchProviders(tmdbId)
-                                } else {
-                                    tmdbApi.getMovieWatchProviders(tmdbId)
-                                }
-                            }
-                            val platforms = providerResponse.results?.get("ES")?.toStreamingAvailability().orEmpty()
-                            platformsCache[cacheKey] = CachedPlatforms(platforms, System.currentTimeMillis())
-                            platforms
-                        }
-                    } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                        AppLogger.w("DiscoverRepo", "TMDB platforms for ${preview.id} (timeout): ${e.message}")
-                        emptyList<StreamingAvailability>()
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        AppLogger.e("DiscoverRepo", "TMDB platforms for ${preview.id}", e)
-                        emptyList<StreamingAvailability>()
-                    }
-                    preview.copy(streamingPlatforms = platforms)
+                    if (preview.tmdbId == null) return@async preview
+                    preview.copy(streamingPlatforms = fetchPlatformsForPreview(preview))
                 }
             }.map { it.await() }
+        }
+    }
+
+    private suspend fun fetchPlatformsForPreview(preview: ContentPreview): List<StreamingAvailability> {
+        val tmdbId = preview.tmdbId ?: return emptyList()
+        val cacheKey = "tmdb-$tmdbId-${preview.type}"
+        val cached = platformsCache[cacheKey]
+        if (cached != null && (System.currentTimeMillis() - cached.timestamp) < CACHE_TTL_MS) {
+            return cached.platforms
+        }
+
+        return try {
+            val providerResponse = providerSemaphore.withPermit {
+                if (preview.type == ContentType.SERIES) {
+                    tmdbApi.getTvWatchProviders(tmdbId)
+                } else {
+                    tmdbApi.getMovieWatchProviders(tmdbId)
+                }
+            }
+            val platforms = providerResponse.results?.get("ES")?.toStreamingAvailability().orEmpty()
+            if (platforms.isNotEmpty()) {
+                platformsCache[cacheKey] = CachedPlatforms(platforms, System.currentTimeMillis())
+            }
+            platforms
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            AppLogger.w("DiscoverRepo", "TMDB platforms for ${preview.id} (timeout): ${e.message}")
+            emptyList()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.e("DiscoverRepo", "TMDB platforms for ${preview.id}", e)
+            emptyList()
         }
     }
 
@@ -1026,7 +1006,6 @@ class DiscoverRepositoryImpl(
 
     override suspend fun getFaMovieData(contentId: String, title: String, year: Int?): Pair<Float?, List<PlatformReleaseDate>> {
         AppLogger.i("DiscoverRepo", "getFaMovieData: title='$title' contentId='$contentId' year=$year")
-        faMovieDataDao.deleteAll()
         val cacheTtlMs = 24 * 60 * 60 * 1000L
 
         val session = cloudRead("currentSession") { cloudCatalog?.currentSession() }
@@ -1422,20 +1401,22 @@ class DiscoverRepositoryImpl(
         }
     }
 
-override suspend fun getFaId(content: Content): Int? {
-    movieDao.getByContentId(content.id)?.faId
-        ?.let { return it }
-    tvShowDao.getByContentId(content.id)?.faId
-        ?.let { return it }
-val session = cloudRead("currentSession") { cloudCatalog?.currentSession() }
+    override suspend fun getFaId(content: Content): Int? {
+        movieDao.getByContentId(content.id)?.faId
+            ?.let { return it }
+        tvShowDao.getByContentId(content.id)?.faId
+            ?.let { return it }
+        faMovieDataDao.getByContentId(content.id)?.faId
+            ?.let { return it }
+        val session = cloudRead("currentSession") { cloudCatalog?.currentSession() }
         if (session != null) {
             cloudRead("getFaMovieData(${content.id})") {
                 cloudCatalog?.getFaMovieData(content.id, session)
             }?.faId
                 ?.let { return it }
         }
-    return null
-}
+        return null
+    }
 
     private fun computeReleasedEpisodes(tv: TmdbTvDetailDto): Int? =
         if (tv.lastEpisodeToAir != null && tv.seasons != null) {
