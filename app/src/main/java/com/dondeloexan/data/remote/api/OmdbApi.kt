@@ -11,8 +11,7 @@ import kotlinx.coroutines.withTimeout
 import java.net.SocketTimeoutException
 
 class OmdbApi(
-    private val client: HttpClient,
-    private val apiKey: String
+    private val client: HttpClient
 ) {
 
     private suspend fun <T> callWithTimeout(timeoutMs: Long, what: String, block: suspend () -> T): T {
@@ -27,7 +26,6 @@ class OmdbApi(
         return callWithTimeout(10_000, "byImdbId '$imdbId'") {
             val response = client.get("") {
                 parameter("i", imdbId)
-                parameter("apikey", apiKey)
                 parameter("plot", plot)
             }
             response.body()
@@ -38,7 +36,6 @@ class OmdbApi(
         return callWithTimeout(10_000, "byTitle '$title'") {
             val response = client.get("") {
                 parameter("t", title)
-                parameter("apikey", apiKey)
                 parameter("plot", plot)
                 type?.let { parameter("type", it) }
                 year?.let { parameter("y", it) }
@@ -51,7 +48,6 @@ class OmdbApi(
         return callWithTimeout(10_000, "search '$query'") {
             val response = client.get("") {
                 parameter("s", query)
-                parameter("apikey", apiKey)
                 parameter("page", page)
                 type?.let { parameter("type", it) }
             }

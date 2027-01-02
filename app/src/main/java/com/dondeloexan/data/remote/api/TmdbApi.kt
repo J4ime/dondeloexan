@@ -40,7 +40,10 @@ class TmdbApiException(
     val statusCode: Int? = null
 ) : Exception(message)
 
-class TmdbApi(private val client: HttpClient) {
+class TmdbApi(
+    private val client: HttpClient,
+    private val imageClient: HttpClient = client
+) {
 
     private suspend inline fun <reified T> HttpResponse.bodyOrThrow(what: String): T {
         if (!status.isSuccess()) {
@@ -344,7 +347,7 @@ class TmdbApi(private val client: HttpClient) {
      * o -1 si el body no declara tamaño.
      */
     suspend fun pingImage(): Int = callWithTimeout(8_000, "CDN imagen") {
-        val response = client.get("https://image.tmdb.org/t/p/w500/tpW2X2DvxtTHJ61iJ7zNYYrJihs.jpg")
+        val response = imageClient.get("https://image.tmdb.org/t/p/w500/tpW2X2DvxtTHJ61iJ7zNYYrJihs.jpg")
         val channel = response.bodyAsChannel()
         val buf = ByteArray(1024)
         var total = 0

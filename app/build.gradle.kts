@@ -17,17 +17,14 @@ android {
         applicationId = "com.dondeloexan"
         minSdk = 26
         targetSdk = 34
-        versionCode = 151
+        versionCode = 152
 
-        versionName = "2.7.71"
+        versionName = "2.7.72"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
 
-        buildConfigField("String", "TMDB_API_KEY", "\"a9a67f764033d54183aaa2973a7cd4ec\"")
-        buildConfigField("String", "TMDB_ACCESS_TOKEN", "\"eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhOWE2N2Y3NjQwMzNkNTQxODNhYWEyOTczYTdjZDRlYyIsIm5iZiI6MTc4MzY4NzMyNS42Miwic3ViIjoiNmE1MGU4OWRlODM0NmZhMGRkMzFlNWIxIiwic2NvcGVzIjpbImFwaV9yZWFkIl0sInZlcnNpb24iOjF9.g8OFR8uI8rY6UjWZ-b9WkDqXXJNbxguz415M5fey2UM\"")
-        buildConfigField("String", "OMDB_API_KEY", "\"7ac09aef\"")
         buildConfigField("String", "GITHUB_OWNER", "\"J4ime\"")
         buildConfigField("String", "GITHUB_REPO", "\"dondoloexan\"")
         buildConfigField("String", "SUPABASE_URL", "\"https://rljgokltciggeileyttq.supabase.co\"")

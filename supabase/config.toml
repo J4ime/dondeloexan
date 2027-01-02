@@ -1,0 +1,7 @@
+project_id = "dondeloexan"
+
+[functions.tmdb-proxy]
+verify_jwt = false
+
+[functions.omdb-proxy]
+verify_jwt = false

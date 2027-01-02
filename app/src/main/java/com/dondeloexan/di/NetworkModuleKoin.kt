@@ -36,6 +36,25 @@ val networkModule = module {
     }
 
     // ── TMDB ──
+    single(named("tmdbImage")) {
+        HttpClient(OkHttp) {
+            engine {
+                config {
+                    retryOnConnectionFailure(true)
+                    connectTimeout(5, TimeUnit.SECONDS)
+                    readTimeout(8, TimeUnit.SECONDS)
+                    callTimeout(12, TimeUnit.SECONDS)
+                    addInterceptor(HttpTracingInterceptor("TMDB-IMAGE-HTTP"))
+                }
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 8_000
+                connectTimeoutMillis = 5_000
+                socketTimeoutMillis = 8_000
+            }
+        }
+    }
+
     single {
         val client = HttpClient(OkHttp) {
             engine {
@@ -60,12 +79,12 @@ val networkModule = module {
                 socketTimeoutMillis = 5_000
             }
             defaultRequest {
-                url("https://api.themoviedb.org/3/")
-                header("Authorization", "Bearer ${BuildConfig.TMDB_ACCESS_TOKEN}")
+                url("${BuildConfig.SUPABASE_URL}/functions/v1/tmdb-proxy/")
+                header("apikey", BuildConfig.SUPABASE_ANON_KEY)
                 contentType(ContentType.Application.Json)
             }
         }
-        TmdbApi(client)
+        TmdbApi(client, get(named("tmdbImage")))
     }
 
     // ── OMDb ──
@@ -86,11 +105,12 @@ val networkModule = module {
                 connectTimeoutMillis = 5_000
             }
             defaultRequest {
-                url("https://www.omdbapi.com/")
+                url("${BuildConfig.SUPABASE_URL}/functions/v1/omdb-proxy/")
+                header("apikey", BuildConfig.SUPABASE_ANON_KEY)
                 contentType(ContentType.Application.Json)
             }
         }
-        OmdbApi(client, BuildConfig.OMDB_API_KEY)
+        OmdbApi(client)
     }
 
     // ── GitHub ──

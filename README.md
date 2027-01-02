@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.7.62-EC407A?style=for-the-badge&labelColor=1a1a2e" alt="Version"/>
+  <img src="https://img.shields.io/badge/version-2.7.72-EC407A?style=for-the-badge&labelColor=1a1a2e" alt="Version"/>
   <img src="https://img.shields.io/badge/platform-Android-66BB6A?style=for-the-badge&labelColor=1a1a2e&logo=android" alt="Platform"/>
   <img src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&labelColor=1a1a2e&logo=kotlin&logoColor=white" alt="Kotlin"/>
   <img src="https://img.shields.io/badge/DDD_Clean_Arch-FF6F00?style=for-the-badge&labelColor=1a1a2e" alt="Architecture"/>
@@ -48,27 +48,21 @@
 - **Inyección de dependencias:** Koin
 - **Guardarraíl de arquitectura:** task Gradle `verifyArchitecture` en `preBuild` que **falla el build** si `domain` importa `data` o si `presentation` toca `data.local.*`
 
-### API Keys
+### Configuración de APIs
 
-La app consume varias APIs externas y el proyecto de Supabase. Configúralas en el archivo `local.properties` o como variables de entorno de compilación:
+La app incluye en `BuildConfig` únicamente valores públicos: URL y clave publishable/anon de Supabase, y el nombre del repositorio de GitHub. Al usar otro proyecto, actualiza esos valores en `app/build.gradle.kts`.
 
-```properties
-# ── TMDB (metadatos, watch providers e imágenes) ──
-TMDB_ACCESS_TOKEN=<tu_token_tmdb>
+Las funciones `tmdb-proxy` y `omdb-proxy` usan los secretos `TMDB_ACCESS_TOKEN` y `OMDB_API_KEY`. También necesitan el `SUPABASE_SERVICE_ROLE_KEY` que Supabase proporciona al runtime. Configúralos desde el panel de Supabase, no en el repositorio ni en el APK. Antes de publicar, aplica `supabase/api_proxy_rate_limits.sql` en el SQL Editor y despliega las funciones:
 
-# ── OMDb (ratings IMDb/Rotten Tomatoes) ──
-OMDB_API_KEY=<tu_key_omdb>
-
-# ── Supabase (catálogo en la nube y cuentas) ──
-SUPABASE_URL=<https://tu-proyecto.supabase.co>
-SUPABASE_ANON_KEY=<tu_anon_key_publishable>
-
-# ── GitHub (comprobación de releases en Ajustes) ──
-GITHUB_OWNER=J4ime
-GITHUB_REPO=dondoloexan
+```bash
+supabase link --project-ref <project-ref>
+supabase functions deploy tmdb-proxy
+supabase functions deploy omdb-proxy
 ```
 
-Los valores se exponen en tiempo de compilación mediante `BuildConfig` y se inyectan en los clientes HTTP desde `NetworkModuleKoin.kt`.
+El proxy es accesible sin login, pero limita las rutas y parámetros y aplica cuotas por IP (120 llamadas TMDB y 30 OMDb por minuto).
+
+Las credenciales de TMDB y OMDb incluidas en versiones anteriores deben rotarse en sus respectivos proveedores; quitarlas del APK actual no invalida las copias publicadas anteriormente.
 
 ---
 
@@ -90,7 +84,7 @@ El cliente HTTP se construye sobre **Ktor** con motor **OkHttp**, configurado co
 >
 > **Supabase** (REST/PostgREST + Auth) requiere una sesión autenticada para las tablas de usuario; el **catálogo global** se escribe con la **sesión anónima**, por lo que puede actualizarse sin que el usuario inicie sesión.
 
-Este diseño evita que una ralentización en TMDB bloquee las peticiones a OMDb o Balloonerismm, y previene el agotamiento del pool de conexiones del dispositivo.
+TMDB y OMDb pasan por funciones Edge independientes de Supabase, que mantienen las credenciales de proveedor en el servidor y separan sus conexiones de las del dispositivo.
 
 ---
 
@@ -109,11 +103,8 @@ Este diseño evita que una ralentización en TMDB bloquee las peticiones a OMDb 
 git clone https://github.com/J4ime/dondeloexan.git
 cd dondeloexan
 
-# 2. Configurar API keys en local.properties
-echo "TMDB_ACCESS_TOKEN=tu_token_aqui" >> local.properties
-echo "OMDB_API_KEY=tu_key_aqui" >> local.properties
-echo "SUPABASE_URL=https://tu-proyecto.supabase.co" >> local.properties
-echo "SUPABASE_ANON_KEY=tu_anon_key_aqui" >> local.properties
+# 2. Aplicar el SQL de límites, configurar los secretos de Edge Functions
+#    desde Supabase y desplegar tmdb-proxy y omdb-proxy (ver sección anterior).
 
 # 3. Compilar y ejecutar en modo debug
 ./gradlew assembleDebug
@@ -167,5 +158,5 @@ Este modelo alimenta el **filtro de plataformas** de la sección Descubrir y la 
 ---
 
 <p align="center">
-  <sub>Hecho con ❤️ y mucho café · ¿Dónde lo Echan? v2.7.58</sub>
+  <sub>Hecho con ❤️ y mucho café · ¿Dónde lo Echan? v2.7.72</sub>
 </p>
