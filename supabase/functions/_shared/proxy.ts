@@ -58,8 +58,14 @@ export function extractFunctionPath(
   pathname: string,
   functionName: string,
 ): string | null {
-  const prefix = `/functions/v1/${functionName}`;
-  if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return null;
+  const prefixes = [
+    `/functions/v1/${functionName}`,
+    `/${functionName}`,
+  ];
+  const prefix = prefixes.find((candidate) =>
+    pathname === candidate || pathname.startsWith(`${candidate}/`)
+  );
+  if (!prefix) return null;
   return pathname.slice(prefix.length).replace(/^\/+/, "").replace(/\/+$/, "");
 }
 

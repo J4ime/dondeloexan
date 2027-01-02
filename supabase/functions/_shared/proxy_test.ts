@@ -19,6 +19,11 @@ Deno.test("TMDB proxy extracts only its own function route", () => {
   ) {
     throw new Error("Expected unrelated function path to be rejected");
   }
+  if (
+    extractFunctionPath("/tmdb-proxy/movie/123", "tmdb-proxy") !== "movie/123"
+  ) {
+    throw new Error("Expected Supabase's internal route to be extracted");
+  }
 });
 
 Deno.test("TMDB proxy allows app endpoints and rejects arbitrary paths", () => {
