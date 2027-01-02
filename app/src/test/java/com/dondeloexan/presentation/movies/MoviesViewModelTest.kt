@@ -31,8 +31,16 @@ class MoviesViewModelTest {
         every { repository.pending } returns flowOf(emptyList())
         every { repository.watched } returns flowOf(emptyList())
         every { repository.favorites } returns flowOf(emptyList())
+        coEvery { repository.refreshPlatforms() } returns Unit
         coEvery { feedbackManager.emit(any()) } returns Unit
         viewModel = MoviesViewModel(repository, feedbackManager)
+    }
+
+    @Test
+    fun `refreshes saved movie platforms when list view model starts`() = runTest {
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { repository.refreshPlatforms() }
     }
 
     @Test

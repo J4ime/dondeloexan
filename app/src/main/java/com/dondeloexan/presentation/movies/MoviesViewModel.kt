@@ -24,6 +24,10 @@ class MoviesViewModel(
     val favoriteMovies: StateFlow<List<MovieItem>> = repository.favorites
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    init {
+        refreshMoviePlatforms()
+    }
+
     fun refreshMoviePlatforms() {
         viewModelScope.launch { repository.refreshPlatforms() }
     }

@@ -61,4 +61,45 @@ class MovieRepositoryImplTest {
             })
         }
     }
+
+    @Test
+    fun `refresca logos ausentes en peliculas guardadas para ver`() = runTest {
+        val pendingMovie = MovieEntity(
+            id = 8,
+            tmdbId = 999075,
+            title = "La chica zurda",
+            status = WatchStatus.POR_VER,
+            liked = false,
+            streamingPlatforms = """[{"platformName":"Filmin","platformId":"63","logoUrl":"","availabilityType":"SUBSCRIPTION"}]""",
+            lastRefreshedAt = 0L
+        )
+        every { movieDao.getPendingFlow() } returns flowOf(emptyList())
+        every { movieDao.getWatchedMoviesFlow() } returns flowOf(emptyList())
+        every { movieDao.getFavoritesFlow() } returns flowOf(emptyList())
+        coEvery { movieDao.getAll() } returns listOf(pendingMovie)
+        coEvery { movieDao.getByTmdbId(999075) } returns pendingMovie
+        coEvery { movieDao.update(any()) } returns Unit
+        coEvery { tmdbApi.getMovieWatchProviders(999075) } returns TmdbWatchProvidersResponse(
+            id = 999075,
+            results = mapOf(
+                "ES" to TmdbCountryProviders(
+                    flatrate = listOf(
+                        TmdbProvider(
+                            providerId = 63,
+                            providerName = "Filmin",
+                            logoPath = "/filmin.png"
+                        )
+                    )
+                )
+            )
+        )
+
+        MovieRepositoryImpl(movieDao, tmdbApi, refreshCoordinator).refreshPlatforms()
+
+        coVerify {
+            movieDao.update(match {
+                it.streamingPlatforms?.contains("\"logoUrl\":\"https://image.tmdb.org/t/p/w92/filmin.png\"") == true
+            })
+        }
+    }
 }

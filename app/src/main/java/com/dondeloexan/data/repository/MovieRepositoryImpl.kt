@@ -65,7 +65,9 @@ class MovieRepositoryImpl(
             val cutoff = now - 86_400_000L
             val stale = movieDao.getAll().filter { movie ->
                 val isStale = movie.lastRefreshedAt == null || movie.lastRefreshedAt < cutoff
-                isStale && (movie.liked || movie.streamingPlatforms.toStreamingPlatforms().isEmpty())
+                val platforms = movie.streamingPlatforms.toStreamingPlatforms()
+                val hasMissingLogo = platforms.any { it.logoUrl.isNullOrBlank() }
+                isStale && (movie.liked || platforms.isEmpty() || hasMissingLogo)
             }
 
             coroutineScope {
